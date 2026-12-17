@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mixar",
-  "version": "0.2.0",
-  "description": "Connect Hermes to the Mixar desktop app's MCP server and load a Mixar workflow skill: build and edit 3D scenes, generate models, textures, rigs and animation with AI, render and export. Mixar 4.2.1+ must be installed on macOS, Windows or Linux (the install is refused without it) and signed in with MCP turned on.",
+  "version": "0.3.0",
+  "description": "Connect Hermes to the Mixar desktop app's MCP server and load a Mixar workflow skill: build and edit 3D scenes, generate models, textures, rigs, animation, images, video and splat worlds with AI, render and export. Uses Mixar's per-operation tool catalog, so each kind of generation has its own credit price. Mixar 4.5.10+ must be installed on macOS, Windows or Linux (the install is refused without it) and signed in with MCP turned on.",
   "author": {
     "name": "Mixar",
     "url": "https://www.mixar.app"
@@ -63,21 +63,90 @@
           },
           "requires": {
             "app": true,
-            "min_version": "4.2.1"
+            "min_version": "4.5.10"
           },
           "timeout": 610,
           "costs": {
-            "enqueue_generation": {
+            "queue_image_gen": {
               "credits": [
-                6,
-                250
+                1,
+                706
               ],
-              "note": "per job: images about 6, 3D models 30-120, splat worlds about 150, videos up to about 240"
+              "note": "per job: GPT Image 1-29 per image by quality, Nano Banana 17; up to 4 images, 2K-8K output, reference images and batch upscales cost more"
             },
-            "create_layered_material": [
-              1,
-              2
-            ]
+            "queue_brush_gen": 17,
+            "queue_layer_mask": 17,
+            "queue_depth_to_image": {
+              "credits": [
+                12,
+                48
+              ],
+              "note": "12 per output image, 1-4 images"
+            },
+            "queue_image_upscale": {
+              "credits": [
+                10,
+                38
+              ],
+              "note": "by output size: up to 24, 48 or 96 megapixels"
+            },
+            "queue_model_3d": {
+              "credits": [
+                36,
+                144
+              ],
+              "note": "by model: Trellis 36, Tripo v3.1 48, Tripo low 60, Hunyuan 72, Tripo quad and Meshy 144"
+            },
+            "queue_image_to_3d": 72,
+            "queue_hunyuan_rapid": 24,
+            "queue_hunyuan_part": 24,
+            "queue_hunyuan_uv": 12,
+            "queue_mat_gen": 6,
+            "queue_retopology": {
+              "credits": [
+                60,
+                72
+              ],
+              "note": "Tripo v2 or Hunyuan 60, Tripo v3 72"
+            },
+            "queue_tripo_uv": 40,
+            "queue_tripo_texture": 60,
+            "queue_tripo_segment": 48,
+            "queue_tripo_smart_segment": 102,
+            "queue_tripo_rig": {
+              "credits": [
+                24,
+                36
+              ],
+              "note": "Meshy 24, Tripo 36"
+            },
+            "queue_tripo_retarget": {
+              "credits": [
+                12,
+                60
+              ],
+              "note": "12 per animation, up to 5 per job"
+            },
+            "queue_video_gen": {
+              "credits": [
+                30,
+                4614
+              ],
+              "note": "by model, resolution and length: MiniMax H3 30-365, Seedance 107-4,614 (a 5-second 720p clip is 284); reference videos are billed too"
+            },
+            "queue_video_upscale": {
+              "credits": [
+                18,
+                1896
+              ],
+              "note": "about 17-95 per second of source video (up to 20 s) by output tier and creativity"
+            },
+            "queue_world_labs": 151,
+            "detect_turnaround_views": {
+              "credits": 1,
+              "note": "the detection itself; the 3D job it prepares is billed when queued"
+            },
+            "create_layered_material": 1
           },
           "spend_limit": 500,
           "cost_unit": "Mixar credits"

@@ -43,7 +43,8 @@
                   "display_name_prefix": "Mixar",
                   "file": "mixar.exe"
                 },
-                "%ProgramFiles%/Mixar/mixar.exe"
+                "%ProgramFiles%/Mixar/mixar.exe",
+                "%LOCALAPPDATA%/Programs/Mixar/mixar.exe"
               ],
               "version": {
                 "kind": "uninstall_registry",

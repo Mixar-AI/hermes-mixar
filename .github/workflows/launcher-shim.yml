@@ -3,6 +3,10 @@ name: Launcher shim
 # Starts bin/mixar-mcp exactly as Hermes does (absolute path, filtered
 # environment, MCP SDK stdio client) against a stub Mixar launcher, so the
 # POSIX and Windows shims are exercised on every platform the plugin declares.
+# The stub serves only when started with --generation-operations; the shim must
+# refuse (exit 1, nothing on stdout) when the launcher is missing or Mixar's
+# installation record lacks generation_operations_v1, unless MIXAR_MCP_LAUNCHER
+# names another launcher.
 
 on:
   push:
@@ -36,9 +40,9 @@ jobs:
         run: |
           """Start bin/mixar-mcp the way Hermes does, against a stub Mixar launcher, on any OS."""
           import asyncio
+          import json
           import os
           import pathlib
-          import shutil
           import subprocess
           import sys
           import tempfile
@@ -46,8 +50,16 @@ jobs:
           from mcp import ClientSession, StdioServerParameters
           from mcp.client.stdio import stdio_client
 
-          STUB = r'''
+          FLAG = "--generation-operations"
+          FEATURE = "generation_operations_v1"
+
+          # The stub refuses to serve unless the shim asked for the per-operation catalog,
+          # and echoes the arguments it got so the test can check them exactly.
+          STUB = r"""
           import json, sys
+          if "--generation-operations" not in sys.argv[1:]:
+              sys.stderr.write("stub: started without --generation-operations: %r\n" % (sys.argv[1:],))
+              sys.exit(3)
           for line in sys.stdin:
               msg = json.loads(line)
               mid, method = msg.get("id"), msg.get("method")
@@ -57,43 +69,55 @@ jobs:
               elif method == "tools/list":
                   result = {"tools": [{"name": "mixar_status", "description": "Stub.", "inputSchema": {"type": "object"}}]}
               elif method == "tools/call":
-                  result = {"content": [{"type": "text", "text": "stub ok"}]}
+                  result = {"content": [{"type": "text", "text": json.dumps(sys.argv[1:])}]}
               elif mid is None:
                   continue
               else:
                   result = {}
               sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": mid, "result": result}) + "\n")
               sys.stdout.flush()
-          '''
+          """
 
           root = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else pathlib.Path.cwd()
           windows = sys.platform == "win32"
 
 
-          def fake_home(with_launcher):
-              """A home folder holding the launcher Mixar would write there (or none)."""
+          def write_launcher(folder):
+              """A launcher like the one Mixar writes, running the stub on this Python."""
+              folder.mkdir(parents=True, exist_ok=True)
+              stub = folder / "stub_server.py"
+              stub.write_text(STUB)
+              if windows:
+                  launcher = folder / "mixar-mcp.cmd"
+                  launcher.write_text('@echo off\r\n"%s" "%s" %%*\r\n' % (sys.executable, stub))
+              else:
+                  launcher = folder / "mixar-mcp"
+                  launcher.write_text('#!/bin/sh\nexec "%s" "%s" "$@"\n' % (sys.executable, stub))
+                  launcher.chmod(0o755)
+              return launcher
+
+
+          def fake_home(with_launcher=True, features=(FEATURE,)):
+              """A home folder holding what Mixar writes there: the launcher and its installation record."""
               home = pathlib.Path(tempfile.mkdtemp(prefix="mixar home "))  # a space, as in real profile paths
+              connector = home / ".mixar" / "connector"
               if with_launcher:
-                  connector = home / ".mixar" / "connector"
-                  connector.mkdir(parents=True)
-                  stub = connector / "stub_server.py"
-                  stub.write_text(STUB)
-                  if windows:
-                      (connector / "mixar-mcp.cmd").write_text('@echo off\r\n"%s" "%s" %%*\r\n' % (sys.executable, stub))
-                  else:
-                      launcher = connector / "mixar-mcp"
-                      launcher.write_text('#!/bin/sh\nexec "%s" "%s" "$@"\n' % (sys.executable, stub))
-                      launcher.chmod(0o755)
+                  write_launcher(connector)
+              if features is not None:
+                  connector.mkdir(parents=True, exist_ok=True)
+                  record = {"version": 1, "enabled": True, "features": ["hide_media_generation", *features]}
+                  (connector / "installation.json").write_text(json.dumps(record, indent=2))
               return home
 
 
-          def hermes_env(home):
+          def hermes_env(home, **extra):
               """The filtered environment Hermes gives stdio servers (tools/mcp_tool_config.py _build_safe_env)."""
               keep = {"PATH", "USER", "LANG", "LC_ALL", "TERM", "SHELL", "TMPDIR", "APPDATA", "COMSPEC", "HOMEDRIVE",
                       "HOMEPATH", "LOCALAPPDATA", "PATHEXT", "PROGRAMDATA", "PROGRAMFILES", "SYSTEMDRIVE", "SYSTEMROOT",
                       "TEMP", "TMP", "USERNAME", "WINDIR"}
               env = {k: v for k, v in os.environ.items() if k.upper() in keep}
               env["HOME" if not windows else "USERPROFILE"] = str(home)
+              env.update(extra)
               return env
 
 
@@ -107,25 +131,48 @@ jobs:
           print("command resolves to", resolved)
 
 
-          async def roundtrip(home):
-              params = StdioServerParameters(command=command, args=[], env=hermes_env(home), cwd=str(root))
+          async def roundtrip(env, args=()):
+              params = StdioServerParameters(command=command, args=list(args), env=env, cwd=str(root))
               async with stdio_client(params) as (read, write):
                   async with ClientSession(read, write) as session:
                       await session.initialize()
                       tools = await session.list_tools()
                       result = await session.call_tool("mixar_status", {})
               names = [t.name for t in tools.tools]
-              text = result.content[0].text
-              assert names == ["mixar_status"] and text == "stub ok", (names, text)
-              print("initialize, tools/list and tools/call passed through the shim")
+              received = json.loads(result.content[0].text)
+              assert names == ["mixar_status"], names
+              assert received == [FLAG, *args], received
+              return received
 
 
-          asyncio.run(roundtrip(fake_home(with_launcher=True)))
+          def refused(env):
+              """Run the shim directly; it must refuse with exit 1 and keep stdout clean for MCP."""
+              proc = subprocess.run([resolved], env=env, cwd=str(root), stdin=subprocess.DEVNULL,
+                                    capture_output=True, text=True, timeout=60)
+              assert proc.returncode == 1, (proc.returncode, proc.stderr)
+              assert proc.stdout == "", repr(proc.stdout)
+              return proc.stderr
 
-          proc = subprocess.run([resolved], env=hermes_env(fake_home(with_launcher=False)), cwd=str(root),
-                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
-          assert proc.returncode == 1, proc.returncode
-          assert proc.stdout == "", repr(proc.stdout)
-          assert "Connect MCP" in proc.stderr and "mixar-mcp" in proc.stderr, proc.stderr
-          print("missing launcher: exit 1, stdout empty, stderr:", proc.stderr.splitlines()[0])
+
+          got = asyncio.run(roundtrip(hermes_env(fake_home())))
+          print("initialize, tools/list and tools/call passed through the shim; launcher got", got)
+
+          got = asyncio.run(roundtrip(hermes_env(fake_home()), args=["--instance", "abc"]))
+          print("extra arguments follow the flag:", got)
+
+          stderr = refused(hermes_env(fake_home(with_launcher=False)))
+          assert "Connect MCP" in stderr and "mixar-mcp" in stderr and "/reload mcp" in stderr, stderr
+          print("missing launcher: exit 1, stdout empty, stderr:", stderr.splitlines()[0])
+
+          for features, label in (((), "record without the feature"), (None, "no record")):
+              stderr = refused(hermes_env(fake_home(features=features)))
+              assert FEATURE in stderr and "4.5.10" in stderr and "/reload mcp" in stderr, stderr
+              print("%s: exit 1, stdout empty, stderr: %s" % (label, stderr.splitlines()[0]))
+
+          # The override names a development build's launcher; its record may live elsewhere,
+          # so the check is skipped, but the flag is still passed.
+          override = write_launcher(pathlib.Path(tempfile.mkdtemp(prefix="mixar dev (x86) ")))
+          got = asyncio.run(roundtrip(hermes_env(fake_home(with_launcher=False, features=None),
+                                                 MIXAR_MCP_LAUNCHER=str(override))))
+          print("override without a record: launcher got", got)
           print("PASS on", sys.platform)

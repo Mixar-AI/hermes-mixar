@@ -161,7 +161,7 @@ Each queue tool submits one job to Mixar's generation queue and returns at once;
 
 | Tool | What it does | Credits | Changes the project | Runs code |
 |------|--------------|---------|---------------------|-----------|
-| `queue_image_gen` | Generate or edit Moodboard images (GPT Image or Nano Banana models). | 1–706: GPT Image 1–29 per image by quality, Nano Banana 17 per image; up to 4 images, 2K–8K output, reference images and batch upscales cost more | Yes: adds Moodboard images | No |
+| `queue_image_gen` | Generate or edit Moodboard images (GPT Image or Nano Banana models). | Hermes counts 1–37 (one image at the default 1K size: GPT Image 1–37 by quality and shape, Nano Banana 17). Worst case 706: each extra image costs the same again (up to 4), and 2K–8K output, GPT reference images and batch upscales cost more | Yes: adds Moodboard images | No |
 | `queue_image_upscale` | Upscale a Moodboard image (Topaz). | 10–38 by output size | Yes: adds a Moodboard image | No |
 | `queue_brush_gen` | Generate a brush texture. | 17 | Yes | No |
 | `queue_layer_mask` | Generate a mask for a paint layer. | 17 | Yes | No |
@@ -174,8 +174,8 @@ Each queue tool submits one job to Mixar's generation queue and returns at once;
 | `queue_tripo_segment` | Split a mesh into parts. | 48 | Yes: adds meshes | No |
 | `queue_tripo_rig` | Rig a character mesh. | 24–36: Meshy 24, Tripo 36 | Yes | No |
 | `queue_tripo_retarget` | Apply preset animations to a Tripo rig. | 12 per animation, up to 5 per job | Yes: adds actions | No |
-| `queue_video_gen` | Generate a Moodboard video. Only when the user asked for one. | 30–4,614 by model, resolution and length: MiniMax H3 30–365, Seedance 107–4,614 (a 5-second 720p clip is 284); reference videos are billed too | Yes: adds a Moodboard video | No |
-| `queue_video_upscale` | Upscale a Moodboard video. Only when the user asked for it. | 18–1,896: about 17–95 per second of source video (up to 20 s) | Yes: adds a Moodboard video | No |
+| `queue_video_gen` | Generate a Moodboard video. Only when the user asked for one. | Hermes counts 48–284 (one clip at the model's default length and resolution, 5 s: MiniMax H3 Max 48, MiniMax H3 78, Seedance 720p 284). Worst case 4,614: longer or sharper clips cost more (MiniMax H3 30–365, Seedance 107–4,614), and reference videos are billed by their length | Yes: adds a Moodboard video | No |
+| `queue_video_upscale` | Upscale a Moodboard video. Only when the user asked for it. | Hermes counts 84–474 (a 5-second source, any output tier and creativity). Worst case 1,896: about 17–95 per second of source video, up to 20 s | Yes: adds a Moodboard video | No |
 | `queue_world_labs` | Generate an explorable Gaussian splat environment with a collider. Only when the user asked for one. | 151 | Yes: adds a splat and a collider | No |
 | `detect_turnaround_views` | Split a character sheet into labelled view crops for one multi-view 3D job. | 1 for the detection; the 3D job is billed when queued | Yes: adds Moodboard crops | No |
 | `queue_image_to_3d` | Build a Hunyuan Pro model from an image. Currently disabled in Mixar's catalog. | 72 | Yes: adds a mesh | No |
@@ -213,7 +213,7 @@ Each queue tool submits one job to Mixar's generation queue and returns at once;
 
 ### Credit prices
 
-The prices above are what Mixar charges, in credits, on 17 December 2026. They come from Mixar's public price list (`https://api.mixar.app/api/v1/plans/feature-credit-costs`, base costs), the live model lists that `get_<job>_params` returns, and the job pricing rules of Mixar's backend (per image, per second, per output size or per animation), with Mixar's generation markup (1.2) applied. `mixar_tool_quote` confirms `create_layered_material` at 1 credit; for queue tools it reports that the job is priced when it is queued. `plugin.json` declares the same ranges to Hermes. Mixar can change its prices without a plugin release; each call's result reports what it actually charged.
+The prices above are what Mixar charges, in credits, on 17 December 2026. They come from Mixar's public price list (`https://api.mixar.app/api/v1/plans/feature-credit-costs`, base costs), the live model lists that `get_<job>_params` returns, and the job pricing rules of Mixar's backend (per image, per second, per output size or per animation), with Mixar's generation markup (1.2) applied. `mixar_tool_quote` confirms `create_layered_material` at 1 credit; for queue tools it reports that the job is priced when it is queued. `plugin.json` declares the same ranges to Hermes, except for `queue_image_gen`, `queue_video_gen` and `queue_video_upscale`: their worst cases pass Hermes's 500-credit limit on their own, so `plugin.json` declares a typical call for them (the "Hermes counts" range above). Mixar can change its prices without a plugin release; each call's result reports what it actually charged.
 
 ## Disclosure
 
@@ -227,7 +227,7 @@ Read this before installing.
 - **Network calls through Mixar.** The launcher talks to the desktop app over loopback with a per-launch bearer token. The desktop app forwards calls to Mixar's backend (`api.mixar.app`) under your signed-in account.
 - **Prompts and images go to AI providers.** For a generation, Mixar's backend passes the prompt, reference images and relevant scene context to the AI provider that runs the chosen model (such as OpenAI, Anthropic, Google, fal.ai, Replicate, Tripo, Meshy or World Labs). Mixar does not use them to train AI models.
 - **Diagnostic records.** Mixar's backend records each MCP tool call (its inputs, including prompts and scripts, and its results) for troubleshooting and service improvement. It deletes these records within 30 days of collection and their backup copies within 7 days. This is separate from **Share Usage Data**.
-- **Spends Mixar credits.** The `queue_<job>` tools, `detect_turnaround_views` and `create_layered_material` cost Mixar credits from your account; every other tool is free. The plugin declares each one's credit range to Hermes, which names the cost in its approval prompts and asks for an explicit yes before a chat passes 500 Mixar credits (it counts each call at the top of its range).
+- **Spends Mixar credits.** The `queue_<job>` tools, `detect_turnaround_views` and `create_layered_material` cost Mixar credits from your account; every other tool is free. The plugin declares each one's credit range to Hermes, which names the cost in its approval prompts and asks for an explicit yes before a chat passes 500 Mixar credits (it counts each call at the top of its range). For image generation, video generation and video upscaling, Hermes counts only a typical call (one image at the default size, a clip at the model's default length and resolution, a 5-second source), so a larger call can cost more than Hermes counts; the skill tells Hermes to state the expected cost and ask you first before such a call.
 - **No stored credentials.** The plugin and the launcher never hold your Mixar token; the desktop app attaches its own login to each call.
 - **Reads outside the plugin.** The launcher reads `~/.mixar/` (its record, the saved tool list and the discovery records of running Mixar apps); `bin/mixar-mcp` reads `~/.mixar/connector/installation.json` to check that the installed Mixar has the per-operation catalog.
 - **Usage data.** The plugin sends none. Mixar's own desktop usage analytics are on by default, exclude prompts, file names and scene content, and can be turned off under **Edit → Preferences → System → Privacy → Share Usage Data**.

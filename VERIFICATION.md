@@ -2,13 +2,13 @@
 
 ## 0.3.0 (Mixar 4.5.10, Hermes v1.0.6)
 
-Run on 2026-12-17 on macOS (Apple Silicon) with Mixar 4.5.10 (Blender 5.3, `/Applications/Mixar.app`) signed in with credits, MCP on and interface control allowed, and Hermes Agent v1.0.6 (tag checkout `bfc3c81c`, its locked dependencies installed with `uv sync --frozen --extra mcp`: Python 3.14.8, MCP SDK 2.3.0) run from a scratch folder. Every Hermes command used a throwaway `HERMES_HOME`; the official installer and the user's own Hermes profile were not used. `plugins validate` was also run with Hermes v0.22.4. Runtime tests call Hermes's own MCP code (`discover_mcp_tools`, the tool registry) without a model. Tests ran from plugin commit `846c8f0` to `667fd93`; the lifecycle and spend-limit tests installed the package from GitHub at `a205acc`, and later commits changed only the Windows install paths, the skill and the documentation (the affected checks were re-run).
+Run on 2026-12-17 on macOS (Apple Silicon) with Mixar 4.5.10 (Blender 5.3, `/Applications/Mixar.app`) signed in with credits, MCP on and interface control allowed, and Hermes Agent v1.0.6 (tag checkout `bfc3c81c`, its locked dependencies installed with `uv sync --frozen --extra mcp`: Python 3.14.8, MCP SDK 2.3.0) run from a scratch folder. Every Hermes command used a throwaway `HERMES_HOME`; the official installer and the user's own Hermes profile were not used. `plugins validate` was also run with Hermes v0.22.4. Runtime tests call Hermes's own MCP code (`discover_mcp_tools`, the tool registry) without a model. Tests ran from plugin commit `846c8f0` to `667fd93`; the lifecycle and spend-limit tests installed the package from GitHub at `a205acc`, and later commits changed only the Windows install paths, the skill and the documentation (the affected checks were re-run). After the first run, `queue_image_gen`, `queue_video_gen` and `queue_video_upscale` were changed to declare a typical call (see below); `plugins validate` and the spend-limit test were re-run on that change, with the package installed from a local clone of the repository.
 
 ### Packaging
 
 | Check | Result |
 |---|---|
-| `hermes plugins validate <repo> --install-deps` (v1.0.6) | Passed: manifest, server availability (`available, version 4.5.10`), "server costs: mixar — 23 costed tool(s), spend limit 500 Mixar credits per chat", security scan `safe`, "portable plugin (no Python)"; re-run after the Windows path change: passed |
+| `hermes plugins validate <repo> --install-deps` (v1.0.6) | Passed: manifest, server availability (`available, version 4.5.10`), "server costs: mixar — 23 costed tool(s), spend limit 500 Mixar credits per chat", security scan `safe`, "portable plugin (no Python)"; re-run after the Windows path change: passed; re-run with the typical-call prices: passed (still 23 costed tools) |
 | `hermes plugins doctor <repo>` (v1.0.6) | Passed |
 | `hermes plugins validate <repo>` (v0.22.4) | Passed |
 
@@ -74,7 +74,11 @@ Run on 2026-12-17 on macOS (Apple Silicon) with Mixar 4.5.10 (Blender 5.3, `/App
 
 ### Credit costs and the spend limit
 
-Hermes v1.0.6 against a stub server with the live list of 115 tools, started through the installed package with `MIXAR_MCP_LAUNCHER` (no credits spent; the approval prompt was answered by the test).
+Hermes counts each paid call at the top of its declared range. The worst cases of `queue_image_gen` (706), `queue_video_gen` (4,614) and `queue_video_upscale` (1,896) are each above the 500-credit limit, so with those ranges every call to them prompted, even a 7-credit image. The package now declares a typical call for these three: one image at the default 1K size, any model and quality (1–37); one clip at the model's default length and resolution, reference images included (48–284); a 5-second source, any output tier and creativity (84–474). Each note names the worst case, and the skill tells the model to state the cost and ask before a bigger call. Every other tool keeps its full range (all under 500). The typical prices come from the same backend pricing rules as the rest.
+
+All spend tests: Hermes v1.0.6 against a stub server with the live list of 115 tools, started through the installed package with `MIXAR_MCP_LAUNCHER` (no credits spent; the approval prompt was answered by the test).
+
+First run, with the worst-case ranges (package at `a205acc`):
 
 | Check | Result |
 |---|---|
@@ -83,10 +87,24 @@ Hermes v1.0.6 against a stub server with the live list of 115 tools, started thr
 | `queue_tripo_uv` (40) | Ran (472) |
 | `queue_world_labs` (151) | Prompted; declined, not run |
 | `detect_turnaround_views` (1), `scene_overview` (free) | Ran |
-| `queue_image_gen` (1–706) | Prompted with the range; approved, ran |
+| `queue_image_gen` (then 1–706) | Prompted with the range; approved, ran |
 | `queue_tripo_uv` after that | Prompted; declined, not run |
 | Stub server's call log | Only the calls that were under the limit or approved reached it |
 | `MIXAR_MCP_LAUNCHER` | The shim ran the stub with `--generation-operations` |
+
+Re-run with the typical-call prices (a fresh chat for each part):
+
+| Check | Result |
+|---|---|
+| Two `queue_image_gen` (1–37) | Ran with no prompt (74 booked) |
+| `queue_video_gen` (48–284) | Ran with no prompt (358) |
+| `queue_video_upscale` (84–474) | Prompted: "Costs 84-474 Mixar credits (typical call: a 5-second source, any output tier and creativity: 1080p 84-120, 2K 150-210, 4K 330-474. Longer sources cost more, up to 1,896 for 20 s; Hermes counts only this range). This chat has used about 358 Mixar credits on 'mixar' (limit 500)"; declined, not run |
+| `queue_model_3d` (36–144) | Prompted; declined, not run |
+| `queue_tripo_uv` (40), `scene_overview` (free), `queue_image_gen` | Ran (435) |
+| `queue_video_gen` | Prompted with its typical-call note; approved, ran (719) |
+| `queue_image_gen` after that | Prompted ("Costs 1-37 Mixar credits (typical call: one image at the default 1K size…; up to 706 per job; Hermes counts only this range)"); declined, not run |
+| A new chat: `queue_video_upscale` first | Ran with no prompt (474); the next `queue_image_gen` prompted |
+| Stub server's call log | Only the calls that were under the limit or approved reached it |
 
 ### Model-driven sessions
 
@@ -100,7 +118,8 @@ Run on 2026-12-17 with `hermes -z "<prompt>" -t mixar,skills -m gpt-6-sol --prov
 ### Found and fixed during testing
 
 - The 0.2.0 shim started Mixar's default catalog, which has one `enqueue_generation` tool for every job: the shim now starts the per-operation catalog and refuses a Mixar without it, with a message, instead of Mixar's own refusal hidden behind "Connection closed".
-- 0.2.0 priced only `enqueue_generation` (6–250) and `create_layered_material`: every paid tool now has its own price, so Hermes's spend limit counts what each call can cost.
+- 0.2.0 priced only `enqueue_generation` (6–250) and `create_layered_material`: every paid tool now has its own price. Hermes counts each call's worst case, except for image, video and video upscale, where it counts a typical call and the skill asks before a bigger one.
+- With their worst-case ranges, image, video and video upscale prompted at Hermes's spend limit on every call: they now declare a typical call.
 - A per-user Windows install (`%LOCALAPPDATA%\Programs\Mixar`) without its registry entry was not found: added to the Windows locations.
 - The skill named a tool this catalog does not have (`get_generation_params`): reworded.
 - A 117-second call no longer returns HTTP 524: the skill's 524 note is gone; it still says to recover an uncertain outcome with `mixar_call_status` and the call ID in `_meta`.

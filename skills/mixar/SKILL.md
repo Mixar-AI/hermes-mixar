@@ -74,6 +74,8 @@ Only generation costs Mixar credits: the `queue_<job>` tools at their job's pric
 
 This package tells Hermes each paid tool's credit range. Hermes counts every paid call at the top of its range and asks the user before a chat passes 500 Mixar credits; the approval prompt names the range. If a paid call is refused for the spend limit, tell the user what it would cost and let them approve it. Do not try another route to the same spend: in particular, never start a generation from `execute_bpy_script`, which Hermes counts as free.
 
+For three tools Hermes counts only a typical call, because their largest jobs pass the 500-credit limit on their own: `queue_image_gen` one image at the default 1K size (1–37 credits), `queue_video_gen` one clip at the model's default length and resolution (48–284), and `queue_video_upscale` a source of up to 5 seconds (84–474). Before a bigger call (more than one image, a size above 1K, a clip longer or sharper than the model's default, reference videos, or upscaling a source longer than 5 seconds), tell the user what it should cost and ask first: Hermes's limit does not count the extra. Rough prices: each image costs the same again (GPT Image at high quality 7 at 1K, 12 at 2K, 17 at 4K; Nano Banana 17, or 50 at 8K); Seedance about 57 credits per second at 720p and 128 at 1080p, plus the length of any reference video; MiniMax H3 6–19 per second; video upscale about 17–95 per second of source by output tier and creativity.
+
 If the account cannot pay, the queued job shows as failed in `get_all_queue_status` or `poll_generation` with an error such as "This generation uses credits — get a subscription to continue". Tell the user that, and do not queue the job again.
 
 ## Game-ready delivery

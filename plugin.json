@@ -71,9 +71,9 @@
             "queue_image_gen": {
               "credits": [
                 1,
-                706
+                37
               ],
-              "note": "per job: GPT Image 1-29 per image by quality, Nano Banana 17; up to 4 images, 2K-8K output, reference images and batch upscales cost more"
+              "note": "typical call: one image at the default 1K size, any model and quality: GPT Image 1-37, Nano Banana 17. More images, larger sizes and GPT reference images cost more, up to 706 per job; Hermes counts only this range"
             },
             "queue_brush_gen": 17,
             "queue_layer_mask": 17,
@@ -130,17 +130,17 @@
             },
             "queue_video_gen": {
               "credits": [
-                30,
-                4614
+                48,
+                284
               ],
-              "note": "by model, resolution and length: MiniMax H3 30-365, Seedance 107-4,614 (a 5-second 720p clip is 284); reference videos are billed too"
+              "note": "typical call: one clip at the model's default length and resolution, reference images included: 5 s on MiniMax H3 Max 48, MiniMax H3 78, Seedance 720p 284. Longer or sharper clips and reference videos cost more, up to 4,614; Hermes counts only this range"
             },
             "queue_video_upscale": {
               "credits": [
-                18,
-                1896
+                84,
+                474
               ],
-              "note": "about 17-95 per second of source video (up to 20 s) by output tier and creativity"
+              "note": "typical call: a 5-second source, any output tier and creativity: 1080p 84-120, 2K 150-210, 4K 330-474. Longer sources cost more, up to 1,896 for 20 s; Hermes counts only this range"
             },
             "queue_world_labs": 151,
             "detect_turnaround_views": {

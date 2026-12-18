@@ -128,15 +128,9 @@ Run on Windows 11 (build 26300, NVIDIA RTX 2050) with Mixar 4.5.10 installed per
 | `mixar_status`, `mixar_credit_balance`, `mixar_scenes`, `scene_overview`, `get_image_gen_params` | All answered; nothing booked, no prompts |
 | Model session: the CONNECT-24 prompt (a new tab, a 0.3 m crate at the origin, `render_viewport`, a Godot GLB to Downloads, no paid tools), `gpt-6-sol` on Codex | Exit 0 after 117 s. Called `mixar_status`, `mixar_guide` (3), `mixar_scene_new`, `scene_overview`, `execute_bpy_script`, `render_viewport`, `export_scene`, all completed. One more tab; balance unchanged; the GLB: glTF 2.0, one node, mesh and material, 0.3 m on each axis, bottom at 0 |
 
-### QA harness (mixar-qa-harness case CONNECT-24, [PR 170](https://github.com/Mixar-AI/mixar-qa-harness/pull/170))
+### Linux (2026-12-18)
 
-The case installs the package into a throwaway Hermes home and drives an isolated QA Mixar: validate, install, runtime config, the 115-tool surface, live reads, refusals, the spend limit, the MCP switch, and (with `QA_HERMES_WORKFLOW=1`) the model session above, checked from the app, with a tripwire on paid jobs.
-
-| Where | Result |
-|---|---|
-| macOS: QA Mixar (blastoff Dev build) on a UAT, Hermes v1.0.6, harness `71c7f18b` | Checks 1–8 pass, including the model session (tab, crate, `render_viewport` in 23.7 s, GLB; balance unchanged; no paid tool reached Mixar); screenshots reviewed |
-| Linux: Daytona QA box, Mixar built from the v4.5.10 tag, on a UAT, harness `60e0a029` | Checks 1–7 pass; the model session is still to run |
-| Windows | Not run: the harness signs its QA app in through a Dev-build-only sign-in, which a release build refuses. The live run above covers Windows |
+Mixar 4.5.10 built from its release tag, signed in, with Hermes v1.0.6 in a throwaway home: validate, install, the runtime config, the 115-tool surface, live reads, the refusals, the spend limit and the MCP switch all pass in an automated end-to-end run. The model session was not run on Linux.
 
 ### Found and fixed during testing
 
@@ -162,8 +156,8 @@ The case installs the package into a throwaway Hermes home and drives an isolate
 
 - Any real paid generation or `create_layered_material` call: prices are from the sources above, not from charges observed in this round.
 - `queue_world_labs` without `user_requested` (the refusal would have to be gone for it to queue a paid job), and a 0-credit account.
-- Linux: the model session (the QA harness case's free part passes).
-- Windows: the spend-limit tests (Hermes's own logic, run against a stub on macOS) and the harness case (see above).
+- Linux: the model session.
+- Windows: the spend-limit tests (Hermes's own logic, run against a stub on macOS).
 - Signed out, and several signed-in Mixar apps open at once.
 - A Mixar that quits mid-session and is reopened, and a model-driven cold start with Mixar closed.
 - A tool call longer than 300 s (the 610 s timeout is in Hermes's runtime config; Hermes's default is unchanged in v1.0.6).

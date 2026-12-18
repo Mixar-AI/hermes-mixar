@@ -25,7 +25,7 @@ Mixar writes the launcher this package starts, `~/.mixar/connector/mixar-mcp` (`
 
 Run `/reload mcp` in the Hermes session (the old `/reload-mcp` answers with the new spelling), or start a new session. The `/mcp` picker (or `hermes mcp` in a terminal) lists the server as `plugin:mixar:mixar`; there you can view and switch off single tools, reconnect the server, or disable it. Then call `mixar_status` (or `mixar_ui_context` when `mixar_status` is not listed yet): an answer naming the desktop and the scene means Mixar is ready.
 
-If no Mixar tools appear at all, the launcher did not start. Hermes shows "Connection closed" for the `mixar` server, and `logs/mcp-stderr.log` under the Hermes home (`~/.hermes` by default) holds the launcher's own message:
+If no Mixar tools appear at all, the launcher did not start. Hermes shows "Connection closed" for the `mixar` server, and `logs/mcp-stderr.log` under the Hermes home (`~/.hermes` by default; `%LOCALAPPDATA%\hermes` on Windows) holds the launcher's own message:
 
 - "Mixar's MCP launcher was not found at …": steps 1 and 2 are not done yet.
 - "the installed Mixar lacks the per-operation tool catalog (generation_operations_v1)": update Mixar to 4.5.10 or newer and open it once.

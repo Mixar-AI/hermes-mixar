@@ -31,7 +31,7 @@ Or straight from GitHub:
 hermes plugins install Mixar-AI/hermes-mixar --enable
 ```
 
-Then in Mixar: sign in, open the profile menu > **Connect MCP**, and check that the status line reads "MCP is on". Run `/reload mcp` in Hermes (or start a new session) and ask it to check Mixar's status. The `/mcp` picker lists the server as `plugin:mixar:mixar`, where you can switch single tools off, reconnect it or disable it. If no Mixar tools appear, `logs/mcp-stderr.log` under the Hermes home (`~/.hermes` by default) says why.
+Then in Mixar: sign in, open the profile menu > **Connect MCP**, and check that the status line reads "MCP is on". Run `/reload mcp` in Hermes (or start a new session) and ask it to check Mixar's status. The `/mcp` picker lists the server as `plugin:mixar:mixar`, where you can switch single tools off, reconnect it or disable it. If no Mixar tools appear, `logs/mcp-stderr.log` under the Hermes home (`~/.hermes` by default; `%LOCALAPPDATA%\hermes` on Windows) says why.
 
 The tools appear under the `mixar` server, for example `mcp__mixar__scene_overview` and `mcp__mixar__execute_bpy_script`. [Setup and troubleshooting](skills/mixar/references/setup.md) covers first-run setup and the failure messages.
 

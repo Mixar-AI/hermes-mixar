@@ -1,7 +1,10 @@
 #!/bin/sh
-# Start the MCP launcher the Mixar desktop app installs for the current user.
+# Start the MCP launcher the Mixar desktop app installs for the current user,
+# with Mixar's per-operation tool catalog (--generation-operations): each kind
+# of AI generation is its own queue_<job> tool, so Hermes can price each one.
 # Hermes only accepts a bare command or a path inside the plugin for a stdio
 # server, so this script hands off to the fixed per-user launcher path.
+# stdout carries MCP messages only; every message here goes to stderr.
 # MIXAR_MCP_LAUNCHER overrides the path (a development or QA build).
 
 if [ -z "$HOME" ] && [ -z "$MIXAR_MCP_LAUNCHER" ]; then
@@ -13,8 +16,20 @@ launcher="${MIXAR_MCP_LAUNCHER:-$HOME/.mixar/connector/mixar-mcp}"
 if [ ! -x "$launcher" ]; then
     echo "mixar-mcp: Mixar's MCP launcher was not found at $launcher." >&2
     echo "Install Mixar from https://www.mixar.app, open it, sign in, and turn on" >&2
-    echo "profile menu > Connect MCP. Then reload MCP in Hermes (/reload-mcp)." >&2
+    echo "profile menu > Connect MCP. Then reload MCP in Hermes (/reload mcp)." >&2
     exit 1
 fi
 
-exec "$launcher" "$@"
+# Mixar 4.5.10 and later list the per-operation catalog in the installation
+# record they write next to the launcher. A development build's record may
+# live elsewhere, so the override skips this check (it still gets the flag).
+if [ -z "$MIXAR_MCP_LAUNCHER" ]; then
+    record="$HOME/.mixar/connector/installation.json"
+    if ! grep -Fq '"generation_operations_v1"' "$record" 2>/dev/null; then
+        echo "mixar-mcp: the installed Mixar lacks the per-operation tool catalog (generation_operations_v1)." >&2
+        echo "Update Mixar to 4.5.10 or newer, open it once, then reload MCP in Hermes (/reload mcp)." >&2
+        exit 1
+    fi
+fi
+
+exec "$launcher" --generation-operations "$@"

@@ -130,7 +130,9 @@ Run on Windows 11 (build 26300, NVIDIA RTX 2050) with Mixar 4.5.10 installed per
 
 ### Linux (2026-12-18)
 
-Mixar 4.5.10 built from its release tag, signed in, with Hermes v1.0.6 in a throwaway home: validate, install, the runtime config, the 115-tool surface, live reads, the refusals, the spend limit and the MCP switch all pass in an automated end-to-end run. The model session was not run on Linux.
+Mixar 4.5.10 built from its release tag, signed in, with Hermes v1.0.6 in a throwaway home: validate, install, the runtime config, the 115-tool surface, live reads, the refusals, the spend limit and the MCP switch all pass in an automated end-to-end run.
+
+The model session also passes there: Hermes on `gpt-6-sol` opened a new scene tab, built a 0.3 m crate, rendered it and exported it as a GLB in 50 s. The crate's size and position in the new tab and the GLB (one mesh, one material, 0.3 m) were checked from Mixar's scene data and the file. The balance was unchanged and no paid tool ran. Screenshots of the app could not be captured on this machine, so the crate was not checked by eye on Linux.
 
 ### Found and fixed during testing
 
@@ -156,7 +158,7 @@ Mixar 4.5.10 built from its release tag, signed in, with Hermes v1.0.6 in a thro
 
 - Any real paid generation or `create_layered_material` call: prices are from the sources above, not from charges observed in this round.
 - `queue_world_labs` without `user_requested` (the refusal would have to be gone for it to queue a paid job), and a 0-credit account.
-- Linux: the model session.
+- Linux: a look at the model session's result by eye (no screenshots there).
 - Windows: the spend-limit tests (Hermes's own logic, run against a stub on macOS).
 - Signed out, and several signed-in Mixar apps open at once.
 - A Mixar that quits mid-session and is reopened, and a model-driven cold start with Mixar closed.

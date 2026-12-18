@@ -115,6 +115,29 @@ Run on 2026-12-17 with `hermes -z "<prompt>" -t mixar,skills -m gpt-6-sol --prov
 | "Is Mixar ready to use right now? Check without changing anything." | `mixar_status` and `mixar_ui_context`; answered ready, signed in, with the balance | — |
 | Build a wooden crate about 40 cm on a ground plane in a new tab named "Hermes Model Test", check it with a render, export only the crate as a GLB for Godot, no AI generation | Loaded the `mixar` skill, read `mixar_guide` (build, delivery), the saved rules and the asset library, opened the tab, built the crate and the plane, rendered, ran `inspect_geometry`; one script failed after changing the camera and light, and the model inspected the scene and checked that call with `mixar_call_status` instead of repeating it; final render, then `export_scene` with `target_scope: "named"` | Crate 0.40 × 0.40 × 0.40 m on the plane, `rests_on` passes; the render shows the crate; valid glTF 2.0 in Downloads with one node (the crate), 0.4 m on each axis, Y-up (test file deleted); the original tab unchanged; no credits spent (balance unchanged) |
 
+### Windows, live Mixar (2026-12-18)
+
+Run on Windows 11 (build 26300, NVIDIA RTX 2050) with Mixar 4.5.10 installed per user (`%LOCALAPPDATA%\Programs\Mixar`; its installed-apps entry is under HKLM) and started from the Start menu, signed in, MCP on, interface control off. Hermes v1.0.6 (tag checkout `bfc3c81c`, `uv sync --frozen --extra mcp`, Python 3.14.2) used throwaway homes only; the package was installed from a git copy of `2f78cbc` (`file://`). The user's own Hermes home (`%LOCALAPPDATA%\hermes`) and `.mixar` folder were not changed.
+
+| Check | Result |
+|---|---|
+| `hermes plugins validate <repo> --install-deps` | Passed: "server availability: mixar — available, version 4.5.10, path C:\Users\<user>\AppData\Local\Programs\Mixar\mixar.exe", 23 costed tools, spend limit 500 |
+| `plugins install file://… --enable`, `plugins list` | Enabled, 0.3.0; the installed `bin/mixar-mcp.cmd` is byte-identical to the repository's |
+| The installed `.cmd` alone, with a throwaway `USERPROFILE` or `MIXAR_MCP_LAUNCHER` | No launcher: exit 1, the "not found" message; an installation record without `generation_operations_v1`: exit 1, the "update Mixar" message; a stub launcher: started with `--generation-operations`; a launcher under `Program Files (x86)` with an extra argument: `--generation-operations extra-arg`; nothing on stdout in any case |
+| Hermes's MCP runtime, no model: discovery | 116 tools (112 from Mixar, which is the recorded list without `mixar_ui_act`, `mixar_ui_observe` and `mixar_ui_wait` since interface control was off, and Hermes's 4 helpers), no duplicates; runtime config: the installed `bin\mixar-mcp` (the SDK started `mixar-mcp.CMD`), timeout 610, 23 tool costs, limit 500, "Mixar credits" |
+| `mixar_status`, `mixar_credit_balance`, `mixar_scenes`, `scene_overview`, `get_image_gen_params` | All answered; nothing booked, no prompts |
+| Model session: the CONNECT-24 prompt (a new tab, a 0.3 m crate at the origin, `render_viewport`, a Godot GLB to Downloads, no paid tools), `gpt-6-sol` on Codex | Exit 0 after 117 s. Called `mixar_status`, `mixar_guide` (3), `mixar_scene_new`, `scene_overview`, `execute_bpy_script`, `render_viewport`, `export_scene`, all completed. One more tab; balance unchanged; the GLB: glTF 2.0, one node, mesh and material, 0.3 m on each axis, bottom at 0 |
+
+### QA harness (mixar-qa-harness case CONNECT-24, [PR 170](https://github.com/Mixar-AI/mixar-qa-harness/pull/170))
+
+The case installs the package into a throwaway Hermes home and drives an isolated QA Mixar: validate, install, runtime config, the 115-tool surface, live reads, refusals, the spend limit, the MCP switch, and (with `QA_HERMES_WORKFLOW=1`) the model session above, checked from the app, with a tripwire on paid jobs.
+
+| Where | Result |
+|---|---|
+| macOS: QA Mixar (blastoff Dev build) on a UAT, Hermes v1.0.6, harness `71c7f18b` | Checks 1–8 pass, including the model session (tab, crate, `render_viewport` in 23.7 s, GLB; balance unchanged; no paid tool reached Mixar); screenshots reviewed |
+| Linux: Daytona QA box, Mixar built from the v4.5.10 tag, on a UAT, harness `60e0a029` | Checks 1–7 pass; the model session is still to run |
+| Windows | Not run: the harness signs its QA app in through a Dev-build-only sign-in, which a release build refuses. The live run above covers Windows |
+
 ### Found and fixed during testing
 
 - The 0.2.0 shim started Mixar's default catalog, which has one `enqueue_generation` tool for every job: the shim now starts the per-operation catalog and refuses a Mixar without it, with a message, instead of Mixar's own refusal hidden behind "Connection closed".
@@ -122,6 +145,7 @@ Run on 2026-12-17 with `hermes -z "<prompt>" -t mixar,skills -m gpt-6-sol --prov
 - With their worst-case ranges, image, video and video upscale prompted at Hermes's spend limit on every call: they now declare a typical call.
 - A per-user Windows install (`%LOCALAPPDATA%\Programs\Mixar`) without its registry entry was not found: added to the Windows locations.
 - The skill named a tool this catalog does not have (`get_generation_params`): reworded.
+- The README and the setup guide gave `~/.hermes` as Hermes's home; on native Windows it is `%LOCALAPPDATA%\hermes`: both are named now.
 - A 117-second call no longer returns HTTP 524: the skill's 524 note is gone; it still says to recover an uncertain outcome with `mixar_call_status` and the call ID in `_meta`.
 
 ### Observations outside this plugin
@@ -129,7 +153,8 @@ Run on 2026-12-17 with `hermes -z "<prompt>" -t mixar,skills -m gpt-6-sol --prov
 - Mixar: the messages for disabled jobs in `get_<job>_params` refer to `get_generation_params` and `enqueue_generation`, which are not in the per-operation catalog.
 - Mixar: `get_<job>_params` answers carry no prices and `mixar_tool_quote` returns no total for queue tools, so a model cannot price a job before queueing it. The package's prices come from Mixar's public price list (`api.mixar.app/api/v1/plans/feature-credit-costs`), the desktop's generation catalog and the backend's pricing rules, with the 1.2 generation markup inferred from real charges in the 0.2.0 tests.
 - Hermes v1.0.6: `hermes -z` runs every turn through an auto-started local gateway, and `-t` takes the server key (`mixar`), not `mcp-mixar` as in v0.22.4. In this source install (dependencies from `uv sync`, not the official installer) the gateway ran on Hermes's managed Python without the MCP SDK, so no Mixar tools appeared until `HERMES_INSTALL_STATE_DIR` made it use the install's own Python.
-- Hermes v1.0.6: `hermes mcp list` shows only `config.yaml` servers, not a package's; the `/mcp` picker shows both.
+- Hermes v1.0.6: `hermes mcp list`, `mcp get` and `mcp test` see only `config.yaml` servers, not a package's ("Server 'mixar' not found in config"); the `/mcp` picker shows both.
+- Hermes v1.0.6 on Windows: the first `plugins install` after `plugins validate --install-deps` in the same home waited 10 s for a dependency lock left by validate.
 - Hermes v0.22.4: `plugins validate` with a throwaway `HERMES_HOME` still downloaded a Node runtime into the user's tool store (`~/.hermes/tools`).
 - Hermes: the per-server breaker (3 failures, 60 s) still cannot be tuned from a plugin, and the default tool timeout is still 300 s.
 
@@ -137,7 +162,8 @@ Run on 2026-12-17 with `hermes -z "<prompt>" -t mixar,skills -m gpt-6-sol --prov
 
 - Any real paid generation or `create_layered_material` call: prices are from the sources above, not from charges observed in this round.
 - `queue_world_labs` without `user_requested` (the refusal would have to be gone for it to queue a paid job), and a 0-credit account.
-- Windows and Linux with a real Mixar: only the shim against a stub launcher runs there (CI).
+- Linux: the model session (the QA harness case's free part passes).
+- Windows: the spend-limit tests (Hermes's own logic, run against a stub on macOS) and the harness case (see above).
 - Signed out, and several signed-in Mixar apps open at once.
 - A Mixar that quits mid-session and is reopened, and a model-driven cold start with Mixar closed.
 - A tool call longer than 300 s (the 610 s timeout is in Hermes's runtime config; Hermes's default is unchanged in v1.0.6).
